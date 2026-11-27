@@ -1,5 +1,5 @@
 // tube.jic.io：长片目录。数据是静态 JSON（/data/catalog.json 目录、/data/taxonomy.json 主题树、/data/c/<分片>.json 卡片），
-// 页面在浏览器里组装：/ 列表、/a/<领域>、/t/<主题>、/search?q=、/v/<视频>。
+// 页面在浏览器里组装：/ 列表、/a/<领域>、/t/<主题>、/search?q=、/<类型>/<编号>（视频，如 /documentary/12；旧地址 /v/<YouTube id> 由 functions/_middleware.js 301 过来）。
 // 界面文案以简体中文为键，t('…') 查当前语言（/i18n.js，和 b.jic.io 同一套 8 种语言）。视频标题、摘要是英文原文，不翻。
 const main = document.querySelector('#main');
 const side = document.querySelector('#side');
@@ -15,7 +15,7 @@ const LEVEL_ZH = { general: '通识', intro: '入门', intermediate: '进阶', a
 // 下面这些类型 / 难度名在代码里经变量传给 t()，抽文案的脚本看不到，列在这里给 scripts/i18n.mjs 抽：
 // t('演讲') t('讲座') t('课程') t('讲解') t('纪录片') t('教程') t('访谈') t('播客') t('演示') t('新闻') t('评论') t('喜剧') t('音乐') t('其他') t('通识') t('入门') t('进阶') t('高阶')
 const PAGE = 48;
-let catalog = [], taxonomy = { areas: [] }, byId = new Map(), topicById = new Map(), areaById = new Map();
+let catalog = [], taxonomy = { areas: [] }, byId = new Map(), byPath = new Map(), topicById = new Map(), areaById = new Map();
 const state = { area: '', topic: '', type: '', dur: '', sort: 'hn', src: '', q: '', shown: PAGE };
 
 const lang = () => (window.JIC_I18N?.lang || 'en');
@@ -40,7 +40,7 @@ const shardOf = (id) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charC
 async function boot() {
   const [c, tx] = await Promise.all([fetch('/data/catalog.json').then((r) => r.json()), fetch('/data/taxonomy.json').then((r) => r.json()), window.JIC_I18N?.ready]);
   catalog = c; taxonomy = tx;
-  for (const v of catalog) byId.set(v.id, v);
+  for (const v of catalog) { byId.set(v.id, v); if (v.p) byPath.set(v.p, v.id); }
   for (const a of taxonomy.areas) { areaById.set(a.id, a); for (const tp of a.topics) topicById.set(tp.id, tp); }
   renderSide();
   route();
@@ -74,7 +74,9 @@ function route() {
   const params = new URLSearchParams(location.search);
   state.q = ''; state.area = ''; state.topic = ''; state.shown = PAGE;
   let m;
-  if ((m = path.match(/^\/v\/([A-Za-z0-9_-]{11})$/))) { renderVideo(m[1]); markSide(); return; }
+  if ((m = path.match(/^\/v\/([A-Za-z0-9_-]{11})$/))) { const p = byId.get(m[1])?.p; if (p) { history.replaceState(null, '', p + location.search); renderVideo(m[1]); } else renderVideo(''); markSide(); return; }
+  if ((m = path.match(/^\/[a-z]+\/\d+$/)) && byPath.has(path)) { renderVideo(byPath.get(path)); markSide(); return; }
+  if (/^\/[a-z]+\/[^/]+$/.test(path) && !/^\/(a|t)\//.test(path)) { renderVideo(''); markSide(); return; }
   if ((m = path.match(/^\/a\/([a-z0-9-]+)$/))) state.area = m[1];
   else if ((m = path.match(/^\/t\/([a-z0-9-]+)$/))) { state.topic = m[1]; state.area = taxonomy.areas.find((a) => a.topics.some((tp) => tp.id === m[1]))?.id || ''; }
   else if (path === '/search') state.q = params.get('q') || '';
@@ -183,7 +185,7 @@ function select(key, options, current) {
   return s;
 }
 function card(v) {
-  const a = el('a', 'card'); a.href = `/v/${v.id}`; a.dataset.nav = '';
+  const a = el('a', 'card'); a.href = v.p || `/v/${v.id}`; a.dataset.nav = '';
   const th = el('div', 'thumb'); const img = el('img'); img.src = thumb(v.id); img.alt = ''; img.loading = 'lazy'; th.append(img);
   if (v.d) th.append(el('span', 'dur', fmtDur(v.d)));
   if (v.src === 'rd') th.append(el('span', 'hn rd', fill(t('Reddit · {0} 个月推荐'), v.rm)));
@@ -197,7 +199,7 @@ function card(v) {
 // ---- 视频页 ----
 async function renderVideo(id) {
   main.replaceChildren(el('p', 'loading', t('正在装入…')));
-  const v = await fetch(`/data/c/${shardOf(id)}.json`).then((r) => (r.ok ? r.json() : null)).then((m) => m?.[id] || null).catch(() => null);
+  const v = !id ? null : await fetch(`/data/c/${shardOf(id)}.json`).then((r) => (r.ok ? r.json() : null)).then((m) => m?.[id] || null).catch(() => null);
   if (!v) { main.replaceChildren(el('p', 'empty', t('没有这条视频。'))); return; }
   document.title = `${v.title} · ${t('JIC 长片')}`;
   const wrap = el('div', 'video');

@@ -2,11 +2,13 @@
 // 把 HackerTube 数据包 + yt-dlp 元数据 + 中文译文 → 站点用的静态 JSON。可重复跑。
 //   node scripts/build.mjs <hackertube-data 目录> <meta 目录>
 // 产出：
-//   public/data/catalog.json   目录用的紧凑列表（每条约 200 字节）
+//   public/data/catalog.json   目录用的紧凑列表（每条约 200 字节；p = 地址 /<类型>/<编号>）
+//   data/numbers.json          编号表，只追加（见 scripts/numbers.mjs）
 //   public/data/taxonomy.json  16 个领域 / 150 个主题（含中文名，有的话）
 //   public/data/v/<id>.json    每条视频的完整卡片（摘要、为何值得看、HN 原话、相关视频、元数据）
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { numberCatalog } from './numbers.mjs';
 
 const [,, DATA = '../scratch/hackertube-data', META = '../scratch/meta'] = process.argv;
 const OUT = new URL('../public/data/', import.meta.url).pathname;
@@ -110,6 +112,8 @@ for (const r of reddit) {
   });
 }
 for (const [k, m] of Object.entries(shards)) writeFileSync(join(OUT, 'c', `${k}.json`), JSON.stringify(m));
+const numbered = numberCatalog(catalog);   // 给每条加 p（地址 /<类型>/<编号>），新视频领新号
 writeFileSync(join(OUT, 'catalog.json'), JSON.stringify(catalog));
+console.log(`编号：新领 ${numbered.added}，共 ${numbered.total}`);
 writeFileSync(join(OUT, 'stats.json'), JSON.stringify({ videos: catalog.length, hackertube: videos.length, channels: chCount, reddit: rdCount, withMeta, withZh: withZh + chZh, built: new Date().toISOString() }));
 console.log(`catalog ${catalog.length} · HackerTube ${videos.length}（有时长 ${withMeta}，有译文 ${withZh}）· 官方频道 ${chCount}（有译文 ${chZh}）· Reddit ${rdCount}`);

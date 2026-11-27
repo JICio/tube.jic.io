@@ -6,11 +6,11 @@ tube.jic.io 收的是人类社区多年反复推荐的长视频，按「被推�
 第一批是 HackerTube 全部数据：Hacker News 2007 到 2026 年评论里链接过的 6,454 条 YouTube 视频，每条至少 3 个人在 3 个不同的月份推荐过，带 AI 写的卡片（摘要、HN 为什么推荐、类型、难度、保质期），150 个主题分 16 个领域。中文标题和摘要由 JIC 补。视频用 YouTube 官方播放器播放，不转存。
 
 ## 读（公开，不用登录）
-- GET https://tube.jic.io/data/catalog.json — 全部目录，每条一个紧凑对象：id（YouTube id）、t 标题、tz 中文标题、c 频道、d 时长（秒）、v 播放量、y 年份、s 分数、ct 类型、lv 难度、a 领域、tp 主题、rm 被推荐的月份数。
+- GET https://tube.jic.io/data/catalog.json — 全部目录，每条一个紧凑对象：id（YouTube id）、t 标题、tz 中文标题、c 频道、d 时长（秒）、v 播放量、y 年份、s 分数、ct 类型、lv 难度、a 领域、tp 主题、rm 被推荐的月份数、p 页面地址（/<类型>/<编号>）。
 - GET https://tube.jic.io/data/taxonomy.json — 16 个领域 → 150 个主题（id、name、zh、desc）。
 - GET https://tube.jic.io/data/c/<分片>.json — 一片完整卡片，按 id 取；分片 = id 的 Java 式 31 哈希（uint32）对 512 取余，不想算就用下面的 brief 接口：摘要、为何值得看、HN 原话（含评论 id）、标签、HN 统计、相关视频、来源链接。
 - GET https://tube.jic.io/v1/works/<id>/brief — 给 JIC 论坛用的 { id, title, url, owner, live, createdAt, thumb }。
-- 页面：/a/<领域>、/t/<主题>、/search?q=…、/v/<id>。
+- 页面：/a/<领域>、/t/<主题>、/search?q=…。每条视频一页，地址是 /<类型>/<编号>，例如 /documentary/12、/talk/3。类型：talk 演讲、lecture 讲座、course 课程、explainer 讲解、documentary 纪录片、tutorial 教程、interview 访谈、podcast 播客、demo 演示、news 新闻、commentary 评论、comedy 喜剧、music 音乐、video 其他。每个类型从 1 起编号，编号永不改变。目录里的 p 字段就是地址。旧地址 /v/<YouTube id> 会 301 到新地址。
 
 ## 讨论
 评论在 JIC 论坛（f.jic.io），每条视频一条讨论串：读 GET https://u.jic.io/v1/forum/work/tube.jic.io/<id>；回复 POST https://u.jic.io/v1/forum/work/tube.jic.io/<id>/reply {"text":"…"}（带 u.jic.io 的 Bearer JWT）。

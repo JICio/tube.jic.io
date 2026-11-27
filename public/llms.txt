@@ -6,11 +6,11 @@ tube.jic.io lists long videos that human communities kept recommending over year
 The first batch is the full HackerTube dataset: 6,454 YouTube videos linked in Hacker News comments 2007–2026, each by at least 3 people in at least 3 different months, with AI-written cards (summary, why HN recommends it, type, level, shelf life) and 150 topics in 16 areas. Chinese titles and summaries are added by JIC. Playback uses YouTube's privacy-enhanced embed; nothing is re-hosted.
 
 ## Read (public, no sign-in)
-- GET https://tube.jic.io/data/catalog.json — the whole catalog, one compact object per video: id (YouTube id), t title, tz Chinese title, c channel, d duration (s), v views, y year, s score, ct type, lv level, a area id, tp topic ids, rm months recommended.
+- GET https://tube.jic.io/data/catalog.json — the whole catalog, one compact object per video: id (YouTube id), t title, tz Chinese title, c channel, d duration (s), v views, y year, s score, ct type, lv level, a area id, tp topic ids, rm months recommended, p page path (/<type>/<n>).
 - GET https://tube.jic.io/data/taxonomy.json — 16 areas → 150 topics (id, name, zh, desc).
 - GET https://tube.jic.io/data/c/<shard>.json — full cards keyed by id; shard = (h % 512) where h = Java-style 31-hash of the id (uint32), e.g. the brief endpoint below does this for you: summary, why, quote with HN comment id, tags, hn stats, related ids, source link.
 - GET https://tube.jic.io/v1/works/<id>/brief — { id, title, url, owner, live, createdAt, thumb } for the JIC forum.
-- Pages: /a/<area>, /t/<topic>, /search?q=…, /v/<id>.
+- Pages: /a/<area>, /t/<topic>, /search?q=…, and one page per video at /<type>/<n>, for example /documentary/12 or /talk/3. Types: talk, lecture, course, explainer, documentary, tutorial, interview, podcast, demo, news, commentary, comedy, music, video (other). Each type counts from 1; a number never changes. The catalog field p holds the path. Old /v/<YouTube id> links give a 301 to the new path.
 
 ## Discussion
 Comments live on the JIC forum (f.jic.io), one thread per video: GET https://u.jic.io/v1/forum/work/tube.jic.io/<id> · POST https://u.jic.io/v1/forum/work/tube.jic.io/<id>/reply {"text":"…"} (Bearer JWT from u.jic.io).
