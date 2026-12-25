@@ -13,9 +13,10 @@ const dur = (sec) => { const n = Math.max(0, Math.round(Number(sec) || 0)); retu
 function ld(v, url, desc) {
   const o = { '@context': 'https://schema.org', '@type': 'VideoObject', name: v.title, description: desc, url,
     thumbnailUrl: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, embedUrl: `https://www.youtube-nocookie.com/embed/${v.id}` };
-  if (iso(v.uploaded)) o.uploadDate = iso(v.uploaded);
+  // 上传时间：有带时区的完整时间（uploadedAt，YouTube Data API 给的）就用它，否则用日期。都没有的不输出 VideoObject（见 shell），不编日期
+  o.uploadDate = /^\d{4}-\d{2}-\d{2}T/.test(v.uploadedAt || '') ? v.uploadedAt : iso(v.uploaded);
   if (v.duration) o.duration = dur(v.duration);
-  if (v.channel) o.author = { '@type': 'Organization', name: v.channel };
+  if (v.channel) o.author = { '@type': 'Organization', name: v.channel, ...(/^UC[\w-]{22}$/.test(v.channelId || '') ? { url: `https://www.youtube.com/channel/${v.channelId}` } : {}) };
   return JSON.stringify(o).replace(/</g, '\\u003c');
 }
 function article(v) {
@@ -53,7 +54,7 @@ async function shell(context, status, v, here) {
         + `\n    <meta property="og:type" content="video.other"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${esc(url)}">`);
     // 给搜索引擎的正文：标题、频道、简介、推荐理由。app.js 装入后整块替换 #main。
     html = html
-      .replace('</head>', `<script type="application/ld+json">${ld(v, url, desc)}</script>\n  </head>`)
+      .replace('</head>', () => (iso(v.uploaded) || v.uploadedAt ? `<script type="application/ld+json">${ld(v, url, desc)}</script>\n  </head>` : '</head>'))
       .replace(/<main class="main" id="main">[\s\S]*?<\/main>/, `<main class="main" id="main">${article(v)}</main>`);
   }
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' } });

@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { numberCatalog } from './numbers.mjs';
+import { loadUploaded } from './uploaded.mjs';
 
 const [,, DATA = '../scratch/hackertube-data', META = '../scratch/meta'] = process.argv;
 const OUT = new URL('../public/data/', import.meta.url).pathname;
@@ -110,6 +111,16 @@ for (const r of reddit) {
     related: [],
     source: { name: `r/${r.subs[0]}`, url: `https://www.reddit.com/r/${r.subs[0]}/comments/${r.posts[0].id}/` },
   });
+}
+// 上传时间和频道 id 的补充表（scripts/uploaded.mjs 从 YouTube Data API 问来的真实值）：重建时照样补上
+{
+  const up = loadUploaded(), years = new Map();
+  for (const m of Object.values(shards)) for (const c of Object.values(m)) {
+    const r = up.get(c.id); if (!r) continue;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(r.at || '')) { if (!c.uploaded) { c.uploaded = r.at.slice(0, 10).replace(/-/g, ''); years.set(c.id, Number(r.at.slice(0, 4))); } c.uploadedAt = r.at; }
+    if (!c.channelId && r.channelId) c.channelId = r.channelId;
+  }
+  for (const v of catalog) if (!v.y && years.has(v.id)) v.y = years.get(v.id);
 }
 for (const [k, m] of Object.entries(shards)) writeFileSync(join(OUT, 'c', `${k}.json`), JSON.stringify(m));
 const numbered = numberCatalog(catalog);   // 给每条加 p（地址 /<类型>/<编号>），新视频领新号
